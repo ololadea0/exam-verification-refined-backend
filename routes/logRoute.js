@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { getLogs } from "../controllers/logController.js";
-import { protect } from "../middleware/authMiddleware.js";
+import { authorize, protect } from "../middleware/authMiddleware.js";
 
 const logRoutes = Router();
 
-logRoutes.get("/", protect, getLogs);
+logRoutes.get("/", protect, authorize("admin", "invigilator"), getLogs);
 
 export default logRoutes;

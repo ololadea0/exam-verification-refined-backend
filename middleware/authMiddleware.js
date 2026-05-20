@@ -1,9 +1,14 @@
 import jwt from "jsonwebtoken";
 import asyncHandler from "express-async-handler";
 import Admin from "../models/adminModel.js";
+import User from "../models/userModel.js";
 
 const protect = asyncHandler(async (req, res, next) => {
-    const token = req.cookies?.adminToken;
+    const authHeader = req.headers.authorization || "";
+    const bearerToken = authHeader.startsWith("Bearer ")
+        ? authHeader.slice(7)
+        : null;
+    const token = bearerToken || req.cookies?.authToken || req.cookies?.adminToken;
 
     if (!token)
     {
@@ -15,17 +20,36 @@ const protect = asyncHandler(async (req, res, next) => {
     try
     {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        let user = null;
 
-        const admin = await Admin.findById(decoded.id).select("-password");
+        if (decoded.type !== "admin-legacy")
+        {
+            user = await User.findById(decoded.id).select("-password");
+        }
 
-        if (!admin)
+        if (!user && (!decoded.type || decoded.type === "admin-legacy"))
+        {
+            const admin = await Admin.findById(decoded.id).select("-password");
+
+            if (admin)
+            {
+                user = {
+                    ...admin.toObject(),
+                    role: "admin",
+                    legacyAdmin: true
+                };
+            }
+        }
+
+        if (!user || user.active === false)
         {
             return res.status(401).json({
-                message: "Not authorized, admin not found"
+                message: "Not authorized, user not found"
             });
         }
 
-        req.admin = admin;
+        req.user = user;
+        req.admin = user.role === "admin" ? user : undefined;
         next();
 
     } catch (error)
@@ -36,4 +60,18 @@ const protect = asyncHandler(async (req, res, next) => {
     }
 });
 
-export { protect };
+const authorize = (...roles) => (req, res, next) => {
+    if (!req.user)
+    {
+        return res.status(401).json({ message: "Not authorized" });
+    }
+
+    if (!roles.includes(req.user.role))
+    {
+        return res.status(403).json({ message: "Forbidden" });
+    }
+
+    next();
+};
+
+export { authorize, protect };

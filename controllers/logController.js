@@ -23,6 +23,10 @@ const getLogs = asyncHandler(async (req, res) => {
     const [logs, total] = await Promise.all([
         Log.find(filter)
             .populate("student", "name matric_number department")
+            .populate("exam")
+            .populate("course", "code title")
+            .populate("invigilator", "name email role")
+            .populate("verificationSession")
             .sort({ timestamp: -1, createdAt: -1 })
             .skip(skip)
             .limit(limit)

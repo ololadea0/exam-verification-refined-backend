@@ -7,7 +7,13 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import connectDB from './config/db.js';
 import adminRoutes from './routes/adminRoute.js';
+import authRoutes from './routes/authRoute.js';
+import courseRoutes from './routes/courseRoute.js';
+import courseRegistrationRoutes from './routes/courseRegistrationRoute.js';
+import examRoutes from './routes/examRoute.js';
 import studentRoutes from './routes/studentRoute.js';
+import verificationRoutes from './routes/verificationRoute.js';
+import verificationSessionRoutes from './routes/verificationSessionRoute.js';
 import verifyStudentRoutes from './routes/verifyStudentRoute.js';
 import logRoutes from './routes/logRoute.js';
 import errorHandler from './middleware/errormiddleware.js';
@@ -67,8 +73,14 @@ app.use(express.urlencoded({ extended: false, limit: '10mb' }));
 
 
 
+app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);// Admin routes
 app.use('/api/students', studentRoutes);// Student routes
+app.use('/api/courses', courseRoutes);
+app.use('/api/exams', examRoutes);
+app.use('/api/course-registrations', courseRegistrationRoutes);
+app.use('/api/verification-sessions', verificationSessionRoutes);
+app.use('/api/verifications', verificationRoutes);
 app.use('/api/verify-student', verifyStudentRoutes);// Verify student routes
 app.use('/api/logs', logRoutes);// Verification log routes
 

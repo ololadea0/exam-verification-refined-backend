@@ -1,5 +1,7 @@
 import Student from "../models/studentModel.js";
+import User from "../models/userModel.js";
 import asyncHandler from "express-async-handler";
+import bcrypt from "bcryptjs";
 import { encrypt, decrypt } from "../utils/encryption.js";
 import { getBestPythonEmbedding } from "../services/pythonService.js";
 import { cosineSimilarity } from "../utils/math.js";
@@ -103,7 +105,21 @@ const findMatchingFaceStudent = async (embedding, excludedStudentId = null) => {
 // ------------------------------
 const registerStudent = asyncHandler(async (req, res) => {
 
-    const { name, matric_number, department, image, images, phone_number } = req.body;
+    const {
+        name,
+        matric_number,
+        department,
+        image,
+        images,
+        phone_number,
+        email,
+        level,
+        session,
+        semester,
+        passportImageUrl,
+        assignedCourses = [],
+        user
+    } = req.body;
 
     const captureImages =
         Array.isArray(images) && images.length > 0
@@ -177,6 +193,28 @@ const registerStudent = asyncHandler(async (req, res) => {
         });
     }
 
+    let linkedUser = null;
+
+    if (email)
+    {
+        const existingUser = await User.findOne({ email });
+
+        if (existingUser)
+        {
+            res.status(409);
+            throw new Error("A user account already exists for this email");
+        }
+
+        linkedUser = await User.create({
+            name,
+            email,
+            password: await bcrypt.hash(matric, 10),
+            role: "student",
+            mustChangePassword: true,
+            createdBy: req.user?._id
+        });
+    }
+
     // ------------------------------
     // SAVE NEW STUDENT
     // ------------------------------
@@ -188,18 +226,38 @@ const registerStudent = asyncHandler(async (req, res) => {
         matric_number: matric,
         department,
         phone_number,
+        user: user || linkedUser?._id,
+        email,
+        level,
+        session,
+        semester,
+        passportImageUrl,
+        assignedCourses,
         embedding: encryptedEmbedding,
         iv
     });
 
+    if (linkedUser)
+    {
+        linkedUser.student = student._id;
+        await linkedUser.save();
+    }
+
     return res.status(201).json({
         message: "Student registered successfully",
+        initialPassword: linkedUser ? matric : undefined,
         student: {
             _id: student._id,
             name: student.name,
             matric_number: student.matric_number,
             department: student.department,
-            phone_number: student.phone_number
+            phone_number: student.phone_number,
+            email: student.email,
+            level: student.level,
+            session: student.session,
+            semester: student.semester,
+            passportImageUrl: student.passportImageUrl,
+            assignedCourses: student.assignedCourses
         }
     });
 });
@@ -215,14 +273,32 @@ const editStudent = asyncHandler(async (req, res) => {
         return res.status(404).json({ message: "Student not found" });
     }
 
-    const { name, department, phone_number } = req.body;
+    const {
+        name,
+        department,
+        phone_number,
+        email,
+        level,
+        session,
+        semester,
+        passportImageUrl,
+        assignedCourses,
+        user
+    } = req.body;
 
     const updatedStudent = await Student.findByIdAndUpdate(
         req.params.id,
         {
             ...(name !== undefined && { name }),
             ...(department !== undefined && { department }),
-            ...(phone_number !== undefined && { phone_number })
+            ...(phone_number !== undefined && { phone_number }),
+            ...(user !== undefined && { user }),
+            ...(email !== undefined && { email }),
+            ...(level !== undefined && { level }),
+            ...(session !== undefined && { session }),
+            ...(semester !== undefined && { semester }),
+            ...(passportImageUrl !== undefined && { passportImageUrl }),
+            ...(assignedCourses !== undefined && { assignedCourses })
         },
         { new: true, runValidators: true }
     ).select(STUDENT_PUBLIC_FIELDS);
